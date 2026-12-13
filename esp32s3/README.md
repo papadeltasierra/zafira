@@ -49,6 +49,34 @@ idf.py -p <PORT> flash monitor
 - Phone can connect and write data to the custom writable characteristic.
 - Incoming messages are classified and logged.
 
+## MID Text Refresh and Scrolling
+
+The display task sends Android's media text immediately, then refreshes the current
+window every 250 ms, including during scrolling pauses and when no further BLE
+updates arrive. Radio and call fields are used unchanged; streaming fields are
+joined as `artist: track`, without additional labels or character conversion.
+The MID driver's existing character encoding still applies (its text API is ASCII).
+
+Text fitting the selected display width stays static (including exactly 8 or 10
+characters). Longer text pauses on its first window for 1.5 seconds, then advances
+one position every 500 ms. The final window remains for 3 seconds before the cycle
+restarts. These pauses do not stop the 250 ms refreshes.
+
+New text resets the scroll; identical updates preserve its position. An explicit
+Android Idle payload (`0xFF`) stops sending until the next valid non-idle media
+message. Invalid media payloads are logged and leave the previous text running.
+Before the first media message, no text frames are sent.
+
+`DISPLAY_TYPE` in `main/ble_endpoint.c` selects the library's 8- or 10-character
+display type and the matching scroll width; the default remains MID10.
+All MID operations stay on the existing display task. Refresh timing is best-effort
+if a synchronous driver call blocks or the hardware does not acknowledge frames.
+
+The standalone host test in `test/test_media_display.c` exercises refresh deadlines,
+both widths, scroll pauses, media decoding, replacement/Idle behavior, and clock
+wraparound. Compile it together with `main/media_display.c`, adding `main` to the
+include path, using a host C compiler with assertions enabled.
+
 ## Notes
 
 - The characteristic UUID is derived from the configured service UUID at runtime.

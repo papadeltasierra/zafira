@@ -14,6 +14,7 @@
 #include "freertos/task.h"
 #include "host/ble_hs.h"
 #include "host/ble_uuid.h"
+#include "media_display.h"
 #include "nimble/nimble_port.h"
 #include "nimble/nimble_port_freertos.h"
 #include "nvs_flash.h"
@@ -29,6 +30,7 @@ void ble_store_config_init(void);
 #define BLE_MSG_MAX_LEN 256
 #define DISPLAY_TASK_CORE 1
 #define DISPLAY_TASK_STACK_SIZE 4096
+#define DISPLAY_TYPE OPEL_MID_TYPE_TID_10
 #define FIRMWARE_INFO_LEN 12
 
 static const char *TAG = "zafira_ble";
@@ -224,90 +226,8 @@ static const char *message_kind_to_str(message_kind_t kind)
     }
 }
 
-static bool read_media_field(const uint8_t *payload,
-                             uint16_t payload_len,
-                             uint16_t *offset,
-                             char *field,
-                             size_t field_size)
+static void send_media_frame(const char *text)
 {
-    if (*offset >= payload_len)
-    {
-        return false;
-    }
-
-    uint8_t field_len = payload[(*offset)++];
-    if ((uint16_t)(payload_len - *offset) < field_len || field_len >= field_size)
-    {
-        return false;
-    }
-
-    memcpy(field, &payload[*offset], field_len);
-    field[field_len] = '\0';
-    *offset += field_len;
-    return true;
-}
-
-static bool log_media_payload(const uint8_t *payload, uint16_t payload_len)
-{
-    if (payload_len == 0)
-    {
-        return false;
-    }
-
-    uint8_t type = payload[0];
-    uint16_t offset = 1;
-    char first[BLE_MSG_MAX_LEN + 1] = {0};
-    char second[BLE_MSG_MAX_LEN + 1] = {0};
-
-    switch (type)
-    {
-    case 0x00:
-        if (!read_media_field(payload, payload_len, &offset, first, sizeof(first)))
-        {
-            return false;
-        }
-        ESP_LOGI(TAG, "Media radio: station=%s", first);
-        return offset == payload_len;
-
-    case 0x01:
-        if (!read_media_field(payload, payload_len, &offset, first, sizeof(first)) ||
-            !read_media_field(payload, payload_len, &offset, second, sizeof(second)))
-        {
-            return false;
-        }
-        ESP_LOGI(TAG, "Media streaming: artist=%s track=%s", first, second);
-        return offset == payload_len;
-
-    case 0x02:
-    case 0x03:
-        if (!read_media_field(payload, payload_len, &offset, first, sizeof(first)))
-        {
-            return false;
-        }
-        ESP_LOGI(TAG, "Phone %s: %s", type == 0x02 ? "outgoing" : "incoming", first);
-        return offset == payload_len;
-
-    case 0xff:
-        if (payload_len == 1)
-        {
-            ESP_LOGI(TAG, "Media idle");
-            return true;
-        }
-        return false;
-
-    default:
-        return false;
-    }
-}
-
-static bool is_media_idle(const uint8_t *payload, uint16_t payload_len)
-{
-    return payload_len == 1 && payload[0] == 0xff;
-}
-
-static void send_fixed_media_frame(void)
-{
-    const char text[] = {0x0a, 0x04, 'B', 'B', 'C', ' ', 'R', '4', ' ', ' ', '\0'};
     const opel_mid_symbols_t symbols = {
         .radio = 0x2a,
         .tape = 0x00,
@@ -355,7 +275,12 @@ static bool log_rds_clock_time(const uint8_t *payload, uint16_t payload_len)
     return true;
 }
 
-static void process_display_message(const display_message_t *message)
+static uint32_t display_now_ms(void)
+{
+    return (uint32_t)(xTaskGetTickCount() * portTICK_PERIOD_MS);
+}
+
+static void process_display_message(const display_message_t *message, media_display_t *display)
 {
     if (message->attr_handle == s_power_up_char_handle)
     {
@@ -379,14 +304,14 @@ static void process_display_message(const display_message_t *message)
 
     if (message->attr_handle == s_media_info_char_handle)
     {
-        if (is_media_idle(message->payload, message->payload_len))
+        if (!media_display_update(display, message->payload, message->payload_len, display_now_ms()))
         {
-            ESP_LOGI(TAG, "Media idle");
-            return;
+            ESP_LOGW(TAG, "Invalid media payload: len=%u", message->payload_len);
         }
-
-        log_media_payload(message->payload, message->payload_len);
-        send_fixed_media_frame();
+        else
+        {
+            ESP_LOGI(TAG, "Media: %s", display->active ? display->text : "idle");
+        }
         return;
     }
 
@@ -409,12 +334,24 @@ static void display_task(void *param)
 {
     (void)param;
     display_message_t message;
+    media_display_t display = {
+        .width = DISPLAY_TYPE == OPEL_MID_TYPE_TID_8 ? 8 : 10,
+    };
+    char frame[MEDIA_DISPLAY_MAX_WIDTH + 1];
 
     for (;;)
     {
-        if (xQueueReceive(s_display_queue, &message, portMAX_DELAY) == pdPASS)
+        uint32_t wait_ms = media_display_wait_ms(&display, display_now_ms());
+        TickType_t wait_ticks = wait_ms == UINT32_MAX ? portMAX_DELAY :
+            pdMS_TO_TICKS(wait_ms);
+        if (xQueueReceive(s_display_queue, &message, wait_ticks) == pdPASS)
         {
-            process_display_message(&message);
+            process_display_message(&message, &display);
+        }
+        // Check the deadline even when BLE traffic keeps the queue nonempty.
+        if (media_display_frame(&display, display_now_ms(), frame))
+        {
+            send_media_frame(frame);
         }
     }
 }
@@ -879,7 +816,7 @@ void app_main(void)
         .pin_sda = CONFIG_ZAFIRA_DISPLAY_SDA_GPIO,
         .pin_scl = CONFIG_ZAFIRA_DISPLAY_SCL_GPIO,
         .pin_mrq = CONFIG_ZAFIRA_DISPLAY_MRQ_GPIO,
-        .type = OPEL_MID_TYPE_TID_10,
+        .type = DISPLAY_TYPE,
     };
     ESP_ERROR_CHECK(opel_mid_init(&display_config, &s_opel_mid));
 

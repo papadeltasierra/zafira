@@ -298,6 +298,12 @@ static void process_display_message(const display_message_t *message, media_disp
         if (!log_rds_clock_time(message->payload, message->payload_len))
         {
             ESP_LOGW(TAG, "Invalid RDS clock-time payload: len=%u", message->payload_len);
+            return;
+        }
+        esp_err_t err = opel_mid_set_time(s_opel_mid, message->payload);
+        if (err != ESP_OK)
+        {
+            ESP_LOGW(TAG, "Failed to sync display time, err=%s", esp_err_to_name(err));
         }
         return;
     }

@@ -49,6 +49,14 @@ idf.py -p <PORT> flash monitor
 - Phone can connect and write data to the custom writable characteristic.
 - Incoming messages are classified and logged.
 
+## MID Clock Synchronization
+
+The time-sync characteristic accepts Android's five-byte packed RDS clock-time
+payload. The display task validates and logs the UTC date/time and local offset,
+then passes the payload to `opel_mid_set_time()` to update the hardware clock.
+Invalid payloads are rejected without sending a frame; transmission failures are
+logged.
+
 ## MID Text Refresh and Scrolling
 
 The display task sends Android's media text immediately, then refreshes the current

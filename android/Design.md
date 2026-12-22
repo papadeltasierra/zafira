@@ -238,7 +238,8 @@ Android BLE requires writes to be serialised (one at a time). `BleWriterManager`
 A `LifecycleService` (foreground, `connectedDevice` type) that ties the pipeline together.
 
 - Started by the user via the `MainActivity` toggle or automatically at boot by `BootReceiver`.
-- Shows a persistent notification with current media info and BLE state.
+- Keeps running while the app is in the background (e.g. while Smart Sync is on screen), so track changes are still detected.
+- Shows a persistent notification with current media info and BLE state, and a **Stop** action that ends monitoring.
 - Broadcasts `com.pioneermediabridge.STATUS` for the UI to update while the app is in the foreground.
 - Resolves the btsnoop file path by trying the configured path, then the candidate list.
 - All coroutines are scoped to `lifecycleScope`; cancellation on `onDestroy` stops all flows cleanly.

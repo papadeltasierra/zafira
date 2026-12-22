@@ -65,4 +65,6 @@
     <string name="ota_banner_verifying">Device is verifying the new firmware…</string>
     <string name="ota_banner_success">Firmware updated: %1$s</string>
     <string name="ota_banner_failed">Firmware update failed: %1$s</string>
+
+    <string name="notif_action_stop">Stop</string>
 </resources>

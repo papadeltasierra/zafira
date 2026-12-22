@@ -229,7 +229,7 @@ static const char *message_kind_to_str(message_kind_t kind)
 static void send_media_frame(const char *text)
 {
     const opel_mid_symbols_t symbols = {
-        .radio = 0x2a,
+        .radio = 0x00,
         .tape = 0x00,
         .cd = 0x00,
     };

@@ -142,7 +142,7 @@ CONFIG_APP_PROJECT_VER="0.0.0"
 ```
 
 `sdkconfig.defaults` also now carries the previously sdkconfig-only values for
-the BLE device name and the display SDA/SCL/MRQ GPIOs (9/8/7), so regenerating
+the BLE device name and the display SDA/SCL/MRQ GPIOs (7/8/10), so regenerating
 `sdkconfig` no longer silently reverts them to the Kconfig defaults (5/6/7).
 
 **One-off wired update.** The new table moves the app and resizes NVS, so the

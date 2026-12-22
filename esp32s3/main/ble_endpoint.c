@@ -285,11 +285,13 @@ static void process_display_message(const display_message_t *message, media_disp
     if (message->attr_handle == s_power_up_char_handle)
     {
         ESP_LOGI(TAG, "Power-up indication received from Android app");
+#if false
         esp_err_t err = opel_mid_power_on(s_opel_mid);
         if (err != ESP_OK)
         {
             ESP_LOGW(TAG, "Failed to power on display, err=%s", esp_err_to_name(err));
         }
+#endif
         return;
     }
 
@@ -348,8 +350,7 @@ static void display_task(void *param)
     for (;;)
     {
         uint32_t wait_ms = media_display_wait_ms(&display, display_now_ms());
-        TickType_t wait_ticks = wait_ms == UINT32_MAX ? portMAX_DELAY :
-            pdMS_TO_TICKS(wait_ms);
+        TickType_t wait_ticks = wait_ms == UINT32_MAX ? portMAX_DELAY : pdMS_TO_TICKS(wait_ms);
         if (xQueueReceive(s_display_queue, &message, wait_ticks) == pdPASS)
         {
             process_display_message(&message, &display);

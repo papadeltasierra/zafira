@@ -60,8 +60,8 @@ bool media_display_update(media_display_t *display, const uint8_t *payload,
         {
             return false;
         }
-        memcpy(text + text_length, ": ", 2);
-        text_length += 2;
+        memcpy(text + text_length, ":", 1);
+        text_length += 1;
         if (!read_field(payload, length, &offset, text, &text_length))
         {
             return false;
@@ -117,7 +117,7 @@ bool media_display_frame(media_display_t *display, uint32_t now_ms,
         {
             ++display->offset;
             display->next_scroll_ms = now_ms +
-                (display->offset == display->length - display->width ? CYCLE_PAUSE_MS : SCROLL_MS);
+                                      (display->offset == display->length - display->width ? CYCLE_PAUSE_MS : SCROLL_MS);
         }
     }
 

@@ -98,7 +98,7 @@ Defined by `BleWriterManager.sendTimeNow()`:
 Schedule:
 
 - Sent immediately when BLE is ready.
-- Re-sent every `TIME_SYNC_INTERVAL_MS = 30 minutes`.
+- Sent again at the next wall-clock minute boundary, then every `TIME_SYNC_INTERVAL_MS = 30 minutes` at a minute boundary, so the MID receives each new minute as it starts.
 
 ## Parser Semantics (Android)
 

@@ -205,13 +205,13 @@ class ClassicSmartSyncParser(
         if (l2capPayload.size < 5) return null
 
         val control = l2capPayload[1].toInt() and 0xFF
-        if (control != RFCOMM_UIH) return null
+        if ((control and 0xEF) != RFCOMM_UIH) return null
 
         val lengthByte = l2capPayload[2].toInt() and 0xFF
         val hasOneByteLength = (lengthByte and 0x01) == 0x01
 
         val payloadLength: Int
-        val headerSize: Int
+        var headerSize: Int
         if (hasOneByteLength) {
             payloadLength = lengthByte shr 1
             headerSize = 3
@@ -220,6 +220,10 @@ class ClassicSmartSyncParser(
             val lengthByte2 = l2capPayload[3].toInt() and 0xFF
             payloadLength = (lengthByte shr 1) or (lengthByte2 shl 7)
             headerSize = 4
+        }
+
+        if ((control and 0x10) != 0) {
+            headerSize++
         }
 
         // RFCOMM UIH frame includes one-byte FCS trailer.

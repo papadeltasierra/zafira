@@ -224,7 +224,7 @@ Manages the BLE GATT connection to the output device.
 - Looks for the custom bridge service (UUID `A1234567-…-901`).
 - Caches handles for Media Info and Time Sync characteristics.
 - Immediately sends the current RDS MJD clock time (first connect action).
-- Schedules a `coroutines.delay`-based time sync every 30 minutes.
+- Schedules a `coroutines.delay`-based time sync at the next minute boundary, then every 30 minutes on a minute boundary.
 
 **Write serialisation:**
 Android BLE requires writes to be serialised (one at a time). `BleWriterManager` maintains an `ArrayDeque` and drains it in `onCharacteristicWrite`. A 50 ms settle delay prevents collisions with firmware debouncing.
@@ -291,7 +291,7 @@ Idle      (0xFF): (no further bytes)
 
 - Properties: **Write Without Response**
 - Value size: exactly 5 bytes
-- Written on first connection and then every 30 minutes
+- Written on first connection, at the next minute boundary, and then every 30 minutes on a minute boundary
 
 **Wire format:**
 

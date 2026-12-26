@@ -78,7 +78,7 @@ packet
 ### Time frame timing
 
 - Sent immediately when BLE is READY (after service/characteristic discovery).
-- Re-sent every 30 minutes.
+- Sent again at the next wall-clock minute boundary, then every 30 minutes at a minute boundary.
 
 ### Write pacing
 

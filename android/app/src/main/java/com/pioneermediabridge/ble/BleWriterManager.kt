@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.time.Instant
 import java.util.ArrayDeque
 
 enum class BleConnectionState { DISCONNECTED, SCANNING, CONNECTING, DISCOVERING, READY, ERROR }
@@ -22,6 +23,7 @@ enum class BleConnectionState { DISCONNECTED, SCANNING, CONNECTING, DISCOVERING,
 class BleWriterManager(private val context: Context) : OtaGatt {
 
     private val TAG = "BleWriterManager"
+    private val MINUTE_MS = 60_000L
 
     private val _state = MutableStateFlow(BleConnectionState.DISCONNECTED)
     val connectionState: StateFlow<BleConnectionState> = _state.asStateFlow()
@@ -370,12 +372,21 @@ class BleWriterManager(private val context: Context) : OtaGatt {
     private fun startTimeSync() {
         timeSyncJob?.cancel()
         timeSyncJob = scope?.launch {
+            var nextSendMs = nextMinuteBoundary(System.currentTimeMillis())
             while (isActive) {
-                delay(BleConstants.TIME_SYNC_INTERVAL_MS)
-                sendTimeNow()
+                delay(nextSendMs - System.currentTimeMillis())
+                // Never encode the previous minute if the delay timer wakes before the wall clock.
+                sendTimeNow(Instant.ofEpochMilli(maxOf(System.currentTimeMillis(), nextSendMs)))
+                nextSendMs = maxOf(
+                    nextSendMs + BleConstants.TIME_SYNC_INTERVAL_MS,
+                    nextMinuteBoundary(System.currentTimeMillis())
+                )
             }
         }
     }
+
+    private fun nextMinuteBoundary(epochMs: Long): Long =
+        (epochMs / MINUTE_MS + 1) * MINUTE_MS
 
     private fun sendPowerUp() {
         try {
@@ -387,10 +398,10 @@ class BleWriterManager(private val context: Context) : OtaGatt {
         }
     }
 
-    private fun sendTimeNow() {
+    private fun sendTimeNow(instant: Instant = Instant.now()) {
         if (otaActive) return
         try {
-            enqueue(timeChar, RdsClockTime.encode())
+            enqueue(timeChar, RdsClockTime.encode(instant))
         } catch (e: IllegalArgumentException) {
             Log.w(TAG, "Unable to encode RDS clock time", e)
         }

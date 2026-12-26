@@ -3,9 +3,9 @@
 #include <string.h>
 
 #define REFRESH_MS 250
-#define SCROLL_MS 500
-#define INITIAL_PAUSE_MS 1500
-#define CYCLE_PAUSE_MS 3000
+#define SCROLL_MS 250
+#define INITIAL_PAUSE_MS 750
+#define CYCLE_PAUSE_MS 1500
 
 static bool read_field(const uint8_t *payload, size_t length, size_t *offset,
                        char *text, size_t *text_length)
